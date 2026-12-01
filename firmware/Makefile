@@ -35,7 +35,7 @@ GEN_SF := $(wildcard $(SRC)/recomp/gen_sf/recomp_*.c)
 SHARED := $(SRC)/recomp/dos_compat.c $(SRC)/recomp/cpu.c $(SRC)/recomp/hal/input.c \
           $(SRC)/recomp/hal/video.c $(SRC)/host/dos_host.c $(SRC)/host/vga.c $(SRC)/host/crt_native.c \
           $(SRC)/host/sf_native.c
-LOCAL  := pocket.c pocket_audio.c pocket_timer.c libc/libc.c libc/vfs.c
+LOCAL  := pocket.c pocket_audio.c pocket_timer.c savestate.c libc/libc.c libc/vfs.c
 
 objs = $(patsubst $(SRC)/recomp/gen/%.c,$(1)/gen/%.o,$(GEN)) \
        $(patsubst $(SRC)/recomp/gen_fx/%.c,$(1)/gen_fx/%.o,$(GEN_FX)) \

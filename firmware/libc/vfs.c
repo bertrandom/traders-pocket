@@ -110,16 +110,23 @@ int vfs_init(const uint8_t *pack, uint8_t *save, uint32_t save_size)
         v->data = (uint8_t *)pack + e.off;
         v->size = e.size;
     }
-    /* the saved game */
+    vfs_reload_save();
+    return 0;
+}
+
+/* the saved game from the save RAM (at start, and after a save state was
+ * loaded: the save RAM is not in a save state, and holds the latest) */
+void vfs_reload_save(void)
+{
     uint32_t magic, len;
-    memcpy(&magic, save, 4);
-    memcpy(&len, save + 4, 4);
-    if (magic == SAVE_MAGIC && len > 0 && len <= save_size - 8) {
+    if (!s_save) return;
+    memcpy(&magic, s_save, 4);
+    memcpy(&len, s_save + 4, 4);
+    if (magic == SAVE_MAGIC && len > 0 && len <= s_save_size - 8) {
         vfs_node *v = find(s_persist);
         if (!v) v = add(s_persist);
-        if (v && make_writable(v)) { memcpy(v->data, save + 8, len); v->size = len; }
+        if (v && make_writable(v)) { memcpy(v->data, s_save + 8, len); v->size = len; }
     }
-    return 0;
 }
 
 static void persist(vfs_node *v)

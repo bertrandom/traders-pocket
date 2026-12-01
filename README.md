@@ -29,6 +29,9 @@ The game is keyboard-only, and each of its menus reads a few keys of its
 own, so the buttons send different keys on each menu (`firmware/pocket.c`).
 The menus name the buttons: the data pack carries the game's text with its
 key names changed (`tools/pocket_text.txt`, applied by `tools/mkpack.py`).
+The trading screens' sign says FAT-MIKE'S PRICE, not the German PREIS of
+the original's pictures (repainted as the picture is unpacked, in
+traders-decomp's `crt_native.c`).
 
     Main menu     D-pad       the human player: Up 1, Right 2, Down 3, Left 4
                   Y           difficulty         X        preferences
@@ -40,7 +43,7 @@ key names changed (`tools/pocket_text.txt`, applied by `tools/mkpack.py`).
     Preferences   A B X Y L R the six settings in turn
                   D-pad       playfield size     Select   sound on/off
                   Start       back
-    Disk menu     X save      Y load             B, Start back
+    Disk menu     A save      Y load             B, Start back
     Warning       A continue the old game        Y start a new one
     Info          A, B, Start back
     Control menu  A, Start    continue
@@ -64,7 +67,7 @@ mouse; the D-pad and A send the first.)
 
 To save: the disk menu is only in the main menu. During a game, Select on
 the Weekly Balance screen at the start of a week goes back to the main menu
-with the game kept; then Select (disk menu) and X saves it, to SAVEGAME.DAT
+with the game kept; then Select (disk menu) and A saves it, to SAVEGAME.DAT
 and so `traders.sav`. To load: Select, Y, then Start; the game warns that a
 game is in memory: A continues the loaded one. Leave the core through the
 Pocket's menu so the save RAM is written to the card.
@@ -149,6 +152,22 @@ FAT image file) skips the search.
   (read-only) and files in RAM; SAVEGAME.DAT (2,304 bytes) is written back to
   the save RAM each time the game closes it, and the Pocket keeps the save
   RAM as `traders.sav`.
+- **Sleep and Memories.** The core supports the Pocket's save states.
+  The firmware has no interrupts, so a state is saved and loaded in the
+  poll every lifted loop makes, once a retrace (`firmware/savestate.c`,
+  from the SkyRoads core). Saving records where (`ss_setjmp`), copies the
+  VRAM into RAM, then the firmware's changing RAM (`.data` to the heap's
+  end: the DOS memory, the lifted CPU, the VGA planes, the files in RAM;
+  and the stack in use) into the SDRAM's staging area, which the Pocket
+  reads from 0x40000000. Loading (at start-up when waking, or in the poll
+  for a Memory) copies the RAM back with no stack (`ss_resume`, crt0.S),
+  returns a second time from `ss_setjmp` and puts back what the CPU cannot
+  read: the VRAM, the palette, the OPL2's registers (`pocket_audio.c`
+  keeps what it wrote) and the speaker, the volume, and the cycle counter's
+  offset, so the game's clock carries on. SAVEGAME.DAT is read again from
+  the save RAM, which is not part of a state: a disk save made after a
+  Memory is kept when the Memory is loaded. A state from another firmware
+  build is ignored (a hash of the code).
 - **Speed.** Three of the game's asm loops (the PowerPacker decrunch, a
   huge-pointer memcpy, the chunky-to-planar conversion) and two of the
   film's run natively
@@ -160,8 +179,6 @@ FAT image file) skips the search.
 
 - The save RAM is 4 KiB (SAVEGAME.DAT is 2,304 bytes): `sky_soc.v`,
   `core_top.v` (bridge decode, read window, data slot table).
-- No save states (sleep): `savestate_supported` is 0 and `core.json` says
-  `sleep_supported: false`.
 - Data slot 1 (the pack) at 16 MiB, since the firmware is about 6 MB.
 
 ## Status

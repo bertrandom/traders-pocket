@@ -26,6 +26,8 @@ MS ?= 20000
 $(OBJ)/Vsky_soc: $(RTL) tb.cpp sdram_model.h
 	verilator $(VFLAGS) $(VEXTRA) --top-module sky_soc --Mdir $(OBJ) $(RTL) tb.cpp -o Vsky_soc
 
+../build/traders_fw_simb.bin:
+	$(MAKE) -C ../firmware sim-buttons
 ../build/traders_fw_sim.bin:
 	$(MAKE) -C .. build/traders_fw_sim.bin
 ../build/traders_data.bin:
@@ -45,4 +47,11 @@ obj_core/Vcore_top: $(CORE_RTL) tb_core.cpp sdram_model.h
 core: obj_core/Vcore_top ../build/traders_fw_sim.bin ../build/traders_data.bin
 	obj_core/Vcore_top --ms 3000
 
-.PHONY: run core
+# sleep and wake: a save state read out, the core powered off and woken
+# with it (before Reset Exit, and with --wake-late into the running game)
+# (the firmware without sim_keys.h's Return, which would start a game)
+sleep: obj_core/Vcore_top ../build/traders_fw_simb.bin ../build/traders_data.bin
+	obj_core/Vcore_top --fw ../build/traders_fw_simb.bin --sleep
+	obj_core/Vcore_top --fw ../build/traders_fw_simb.bin --sleep --wake-late
+
+.PHONY: run core sleep

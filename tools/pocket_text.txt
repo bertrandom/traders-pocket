@@ -52,7 +52,7 @@ GERMAN.TXT:299 | S:  SOUND.............. | SELECT: SOUND..........
 
 # disk menu (2A18:0FBD)
 GERMAN.TXT:171 | L: LOAD SAVED GAME | Y: LOAD SAVED GAME
-GERMAN.TXT:172 | S: SAVE GAME | X: SAVE GAME
+GERMAN.TXT:172 | S: SAVE GAME | A: SAVE GAME
 GERMAN.TXT:174 | RETURN: BACK TO MAIN MENU | START: BACK TO MAIN MENU
 
 # "game in memory" warning (2A18:12AC); the original says O, which the game

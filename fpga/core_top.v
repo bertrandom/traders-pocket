@@ -356,7 +356,7 @@ wire            dataslot_allcomplete;
 wire    [31:0]  rtc_epoch_seconds, rtc_date_bcd, rtc_time_bcd;
 wire            rtc_valid;
 // save states (sleep): see the bridge's save-state section below
-wire            savestate_supported = 0;     // no save states (sleep) yet
+wire            savestate_supported = 1;     // save states: firmware/savestate.c
 wire    [31:0]  savestate_addr = 32'h40000000;
 reg     [31:0]  savestate_size;
 wire    [31:0]  savestate_maxloadsize = 32'h01000000;

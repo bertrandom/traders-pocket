@@ -15,6 +15,7 @@ static uint8_t  s_t1, s_t2, s_ctrl, s_status;
 static uint64_t s_t1_start, s_t2_start;
 static uint64_t s_port_us;              /* +1 us per AdLib port access */
 static uint32_t s_sys_hz;
+static uint8_t  s_opl[256];             /* what the chip was told (save states) */
 
 static uint64_t chip_us(void) { return host_us() + s_port_us; }
 
@@ -39,6 +40,7 @@ static void opl_write(uint8_t reg, uint8_t val)
         s_ctrl = val;
         return;
     }
+    s_opl[reg] = val;
     while (hw_rd(R_OPL_FREE) == 0) { }
     hw_wr(R_OPL, (uint32_t)reg << 8 | val);
 }
@@ -63,6 +65,25 @@ void audio_init(int want_device)
     hw_wr(R_VOLUME, 256 * 7 / 10);
     for (unsigned r = 1; r < 256; r++)                   /* the chip quiet */
         if (r != 2 && r != 3 && r != 4) opl_write((uint8_t)r, 0);
+    speaker_update();
+}
+
+/* after a save state was loaded (pocket.c): the chip and the speaker as
+ * they were. The registers go to the chip again in order, the key-on bits
+ * (B0-B8) last, so that a note sounding then starts again with its voice
+ * already set up. */
+void audio_restore(void)
+{
+    hw_wr(R_VOLUME, 256 * 7 / 10);
+    for (unsigned r = 1; r < 256; r++) {
+        if (r == 2 || r == 3 || r == 4 || (r >= 0xB0 && r <= 0xB8)) continue;
+        while (hw_rd(R_OPL_FREE) == 0) { }
+        hw_wr(R_OPL, (uint32_t)r << 8 | s_opl[r]);
+    }
+    for (unsigned r = 0xB0; r <= 0xB8; r++) {
+        while (hw_rd(R_OPL_FREE) == 0) { }
+        hw_wr(R_OPL, (uint32_t)r << 8 | s_opl[r]);
+    }
     speaker_update();
 }
 

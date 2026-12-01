@@ -26,9 +26,10 @@ mv "$QSF.new" "$QSF"
     # (Docker on Apple silicon) and leave the synthesis waiting for them
     echo "set_global_assignment -name NUM_PARALLEL_PROCESSORS 1"
     # the system clock closes with little margin (the CPU's decode). With the
-    # 4 KiB save RAM, seed 2 (SkyRoads') missed by 0.2 ns; seeds 4, 5, 7, 8
-    # meet it, 4 with the most to spare (+0.63 ns setup, +0.06 ns hold)
-    echo "set_global_assignment -name SEED 4"
+    # 4 KiB save RAM, seed 2 (SkyRoads') missed by 0.2 ns. With save states
+    # on (savestate_supported), seed 4 misses by 0.009 ns; 5, 7 and 8 meet
+    # it, 8 with the most to spare (+0.686 ns setup, +0.167 ns hold)
+    echo "set_global_assignment -name SEED 8"
     # the template ships the DDIO clock pin's IP but does not use it
     echo "set_global_assignment -name QIP_FILE core/pin_ddio_clk.qip"
     echo "set_global_assignment -name SEARCH_PATH ../../vendor/Hazard3/hdl"

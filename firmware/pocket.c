@@ -14,6 +14,8 @@
  *     (libc/vfs.c).
  *
  * There are no interrupts: the CPU only ever runs the game, which polls.
+ * Save states (the Pocket's sleep and Memories) are saved and loaded in
+ * that poll too (savestate.c; ss_platform_save/restore below).
  *
  * The screen: the SoC's 64 KiB VRAM is mapped at g_mem + 0xA0000, the DOS
  * VGA memory. In mode 13h the game draws there directly; unchained (Mode X,
@@ -39,11 +41,16 @@ static uint32_t s_sys_hz;
 
 /* ---- time ------------------------------------------------------------------ */
 
-static uint64_t cycles(void)
+static uint64_t raw_cycles(void)
 {
     uint32_t lo = hw_rd(R_CYCLES_LO);   /* latches HI */
     return ((uint64_t)hw_rd(R_CYCLES_HI) << 32) | lo;
 }
+
+/* the game's clock: the cycle counter, carried on across a save state
+ * (waking starts the counter again at 0) */
+static uint64_t s_cyc_off, s_cyc_saved;
+static uint64_t cycles(void) { return raw_cycles() + s_cyc_off; }
 
 /* microseconds: cycles * 1e6 / SYS_HZ, kept up incrementally so that each
  * call is a 32-bit division of the cycles since the last one (the CPU has no
@@ -134,7 +141,7 @@ void pocket_timer_irq(void) { hw_wr(R_TIMER_ACK, 1); }
  *                 six items (F5-F10); B or Start back (Return)
  *   preferences   A B X Y L R: F1-F6, D-pad the playfield (cursor keys),
  *                 Select sound (S), Start back (Return)
- *   disk menu     X save (S), Y load (L), B or Start back (Return)
+ *   disk menu     A save (S), Y load (L), B or Start back (Return)
  *   warning       A continue the old game (V), Y new game (N)
  *   info          A, B or Start: back (Return)
  *   control menu  A or Start: continue (Return); the control sets are fixed
@@ -181,7 +188,7 @@ static const Key s_map[SCREEN_COUNT][NB] = {
                           K1(SC_F1, 0),   K1(SC_F2, 0),   K1(SC_F3, 0),   K1(SC_F4, 0),
                           K1(SC_F5, 0),   K1(SC_F6, 0),   K1(SC_S, 's'),  RET },
     [SCREEN_DISK] = {     NONE,           NONE,           NONE,           NONE,
-                          NONE,           RET,            K1(SC_S, 's'),  K1(SC_L, 'l'),
+                          K1(SC_S, 's'),  RET,            NONE,           K1(SC_L, 'l'),
                           NONE,           NONE,           NONE,           RET },
     [SCREEN_INFO] = {     NONE,           NONE,           NONE,           NONE,
                           RET,            RET,            NONE,           NONE,
@@ -330,6 +337,36 @@ static void present(CPU *cpu)
     s_pal_valid = 1;
 }
 
+/* ---- save states (savestate.c) ---------------------------------------------
+ *
+ * What the RAM does not hold: the VRAM (copied into RAM here, as it can be
+ * read), the palette (sent again from the DOS state), the OPL2 and the
+ * speaker (pocket_audio.c keeps what it wrote), the volume. The save RAM
+ * (traders.sav) is not in a save state: SAVEGAME.DAT is read from it again,
+ * so that a disk save made since the state was saved is kept. */
+void ss_poll(void);
+void ss_boot(void);
+void audio_restore(void);
+static uint8_t s_vram_copy[65536];
+
+void ss_platform_save(void)
+{
+    s_cyc_saved = cycles();
+    memcpy(s_vram_copy, g_mem_raw + 0xA0000, sizeof s_vram_copy);
+}
+
+void ss_platform_restore(void)
+{
+    s_cyc_off = 0;
+    s_cyc_off = s_cyc_saved - raw_cycles();
+    hw_wr(R_VRAM_BASE, (uint32_t)(uintptr_t)(g_mem_raw + 0xA0000));
+    memcpy(g_mem_raw + 0xA0000, s_vram_copy, sizeof s_vram_copy);
+    s_pal_valid = 0;                    /* present() sends every colour */
+    g_vga_dirty = 1;
+    audio_restore();
+    vfs_reload_save();
+}
+
 /* ---- the poll every lifted loop makes -------------------------------------- */
 
 int g_recomp_tick_budget = 1;
@@ -344,6 +381,7 @@ static void pump(CPU *cpu)
     uint32_t r = hw_rd(R_RETRACE);
     if (r != last_retrace) {
         last_retrace = r;
+        ss_poll();                      /* a save state: saved or loaded here */
         poll_buttons(cpu);
         players(cpu);
         present(cpu);
@@ -413,6 +451,7 @@ int main(void)
     s_sys_hz = hw_rd(R_SYS_HZ);
     hw_wr(R_TIMER_PERIOD, 0);
     fprintf(stderr, "traders: firmware started, %lu Hz\n", (unsigned long)s_sys_hz);
+    ss_boot();                          /* waking from sleep: does not return */
     if (vfs_init(hw_pack(), hw_save(), SAVE_SIZE) != 0) show_error(0xC00000);   /* red: no pack */
 
     CPU *cpu = &g_cpu_storage;

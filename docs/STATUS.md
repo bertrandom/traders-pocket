@@ -9,6 +9,7 @@ Built and simulated; **not yet run on a real Pocket.**
 | firmware on the SoC | Verilator (`make sim`): the whole SoC RTL (Hazard3, caches, SDRAM controller against a chip model with timing checks, video, audio) runs the firmware. FXDRIVER goes resident on INT 64h, T.EXE starts, the loading screen, the main menu (about 8 s after power-on without the film, 12.8 s with it), Return starts a game of four computer players: the Weekly Balance, the island, the players' units moving. No SDRAM protocol errors, no CPU exceptions. Frames from the video port in `sim/frames*`. |
 | the intro film | Verilator, firmware 2026-12-01: T.EXE EXECs SHOWFILM.EXE 0.3 s after its start, the film plays in mode 0Dh (the "L" drawn, the white flash and fade, the LINEL title) and exits after about 4.2 s, as on the desktop (4.3 s), then the loading screen; the main menu fades in about 12.8 s after power-on. The film's two native routines agree with their lifted bodies on every call (`TRAD_NATIVE_CHECK` in traders-decomp, the VGA planes included). With the Core Setting "Skip intro film" on (`Vsky_soc --settings 0:1`) the EXEC is answered as done and the game goes on loading |
 | the buttons | Verilator with the testbench pressing Pocket buttons (`make -C firmware sim-buttons`, `Vsky_soc --keys`), the intro skipped (`--settings 0:1`). Main menu: Up makes Player 1 HUMAN, Right moves the human to Player 2 (Player 1 back to COMPUTER), Right again leaves all four to the computer, Down makes Player 3 HUMAN; X opens Preferences and Start goes back, Select opens the disk menu and B goes back; Start opens the Control Menu, which shows the human player on POCKET D-PAD + A; Start there starts the game, to the Weekly Balance (runs 15-17). The renamed menu text, every menu: desktop build on a pack's files (screenshots). A button pressed while a menu is still fading in is ignored, as a key tapped then was in the original |
+| save states (sleep) | the whole core in Verilator (`make -C sim sleep`, the firmware without scripted keys, `traders_fw_simb.bin`): the film skipped, the state saved on the main menu at 11.9 s ([00A0], 4.75 MB), read out over the bridge (0 of 2,376,704 half words differ from the SDRAM), the core powered off; a new core, the state written back ([00A4]) before Reset Exit or after it (`--wake-late`): the picture is back 800 ms / 550 ms after waking (the load hashes 6 MB of code and copies 4.75 MB), 100% identical to the main menu it was saved on (a fresh start at that moment: 5%), and Start then starts a game. Firmware of 2026-12-01 11:49; changes since (the disk menu's buttons, the PRICE sign, the pause wrapper) do not touch the save path |
 | sound | the simulated I2S output (`--wav`): silence while loading, the menu music once the menu is up (peaks around half scale), effects at the start of a game (`sim/audio7.wav`, not listened to) |
 | timing in the game | INT 8 at 72.8 Hz of simulated time, FXDRIVER's timer at 18.2 Hz while a song plays, the 70 Hz retrace |
 | speed | the profile (`sim/profile.py`, 1 kHz samples): in play about 60% of the CPU is the game waiting for the vertical retrace, so play runs at the game's own pace. Loading: about 5 s from T.EXE's start to the main menu (the desktop build: about 3 s, most of it the game's own waits); of that, about 1.3 s is FXDRIVER reading a CMF file through Borland's text-mode `read()` |
@@ -16,7 +17,7 @@ Built and simulated; **not yet run on a real Pocket.**
 | the desktop build after the shared changes | the same dispatch, INT 8 and FXDRIVER counts and the same pictures as before the host split |
 | the whole core over the APF bridge | Verilator (`make -C sim core`, about 30 min): `core_top.v` with the template's bridge command handler; the firmware, the pack (at 16 MiB) and a save written over the bridge as the Pocket does it, the CPU starts, the game boots to its loading screen, then [0010] and the save read back: identical, the data slot table saying 4 KiB. PASS |
 | the file layer | `make -C firmware test-vfs`: the pack, SAVEGAME.DAT written, through the save RAM and a power cycle, read back the same |
-| bitstream | Quartus Prime Lite 18.1 in `raetro/quartus:pocket` (Docker, x86 emulation, ~20 min): 5,386 ALMs (29%), 204 of 308 block RAMs, 12 DSP blocks; timing met at every corner with seed 4 (worst setup +0.635 ns at 49.152 MHz, worst hold +0.063 ns). Seed 2 (SkyRoads') misses by 0.2 ns since the save RAM grew; seeds 5, 7, 8 also meet it, with less margin |
+| bitstream | Quartus Prime Lite 18.1 in `raetro/quartus:pocket` (Docker, x86 emulation, ~20 min): 5,496 ALMs (30%), 204 of 308 block RAMs, 12 DSP blocks; timing met at every corner with seed 8 (worst setup +0.686 ns at 49.152 MHz, worst hold +0.167 ns). With save states on, seed 4 misses by 0.009 ns; seeds 5 and 7 meet it with less margin; seed 2 (SkyRoads') misses since the save RAM grew |
 | JSON files | adapted from the SkyRoads core's (checked against Analogue's documentation there) |
 
 ## Not checked
@@ -33,7 +34,6 @@ Built and simulated; **not yet run on a real Pocket.**
 
 ## Known limits
 
-- No sleep (save states): `sleep_supported` is false.
 - The intro film cannot be skipped with a button (as in the original:
   SHOWFILM reads no keys), only left out with the Core Setting "Skip intro
   film". It plays without sound (the game loads its music after it).
@@ -49,5 +49,5 @@ Built and simulated; **not yet run on a real Pocket.**
    start-up got.
 3. Faster loading: FXDRIVER's CMF loader (`fx_03657`, `fx_0146D`) could run
    natively like the decrunch.
-4. Save states for sleep, as the SkyRoads core does them (`savestate.c`
-   there): the DOS memory, the planes and the firmware's RAM.
+4. Sleep and Memories on a real Pocket (save states pass in the core
+   simulation, both ways of waking).

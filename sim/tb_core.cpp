@@ -20,8 +20,10 @@
 // again, the save state written to the address [00A0] gave, [00A4], and
 // the game must carry on from where it was: its frames after waking are
 // compared with the frames the first run went on to show.  The state is
-// saved on the main menu (Start pressed on the intro), and Start pressed
-// after waking must take the game on from it.  --wake-late
+// saved on the main menu (the intro film skipped by its Core Setting; the
+// firmware without sim_keys.h's Return, traders_fw_simb.bin), and Start
+// pressed after waking must take the game on from it (a game with
+// four computer players starts).  --wake-late
 // sends [0011 Reset Exit] before the save state (loaded into the game
 // already running, by its timer interrupt).
 //
@@ -138,6 +140,19 @@ static int lit(const std::vector<uint32_t> &a)
     return n;
 }
 
+// a frame as a PPM, when TB_DUMP names a folder
+static void dump(const char *name, const std::vector<uint32_t> &a)
+{
+    const char *d = getenv("TB_DUMP");
+    if (!d || a.size() != 320 * 200) return;
+    std::string path = std::string(d) + "/" + name + ".ppm";
+    FILE *f = fopen(path.c_str(), "wb");
+    if (!f) return;
+    fprintf(f, "P6 320 200 255\n");
+    for (uint32_t p : a) { uint8_t c[3] = {(uint8_t)(p >> 16), (uint8_t)(p >> 8), (uint8_t)p}; fwrite(c, 1, 3, f); }
+    fclose(f);
+}
+
 static std::vector<uint8_t> load(const char *path)
 {
     std::vector<uint8_t> v;
@@ -221,15 +236,13 @@ static int sleep_test(const std::vector<uint8_t> &fw, const std::vector<uint8_t>
     // ---- the game runs; the Pocket goes to sleep
     power_on();
     write_slot(0x00000000, fw); write_slot(0x01000000, pack); write_slot(0x20000000, save);
+    bridge_write(0x60000000, 1);        // Core Setting "Skip intro film" (interact.json)
     host_cmd(0x008F); host_cmd(0x0011);
     std::vector<std::vector<uint32_t>> boot;    // what a fresh start shows, frame by frame
-    // Start on the intro, then the save state on the main menu: the game
-    // waiting for a key there (SDL_Delay), the wait the wake must not stretch
-    run_ms(save_at - 1000, &boot);
-    top->cont1_key = 0x10000000 | 1u << 15;
-    run_ms(100, &boot);
-    top->cont1_key = 0x10000000;
-    run_ms(900, &boot);
+    // the save state on the main menu, which is still: the first run's
+    // continuation is recorded only once the Pocket has read the state out
+    // (5 MB over the bridge, over a second of the game's time)
+    run_ms(save_at, &boot);
     fprintf(stderr, "tb: %.0f ms, %d frames: [00A0] save state\n", cyc / CLK_HZ * 1e3, grab.frames);
     host_cmd(0x00A0, 1);
     uint32_t st = host_poll(0x00A0, 400);
@@ -253,6 +266,7 @@ static int sleep_test(const std::vector<uint8_t> &fw, const std::vector<uint8_t>
     // ---- power off; the Pocket wakes: the core, the slots, the save state
     power_on();
     write_slot(0x00000000, fw); write_slot(0x01000000, pack); write_slot(0x20000000, save);
+    bridge_write(0x60000000, 1);
     host_cmd(0x008F);
     uint64_t reset_exit = cyc;
     if (wake_late) { host_cmd(0x0011); reset_exit = cyc; run_ms(300); }
@@ -262,8 +276,12 @@ static int sleep_test(const std::vector<uint8_t> &fw, const std::vector<uint8_t>
     fprintf(stderr, "tb: [00A4] status %08x\n", st);
     if (!wake_late) { host_cmd(0x0011); reset_exit = cyc; }
     double t0 = cyc / CLK_HZ * 1e3;
+    // the load copies the state back (about 5 MB, after hashing the 6 MB
+    // of code): the picture comes back once it is done
     std::vector<std::vector<uint32_t>> woke;
-    run_ms(400, &woke);
+    do run_ms(50, &woke); while ((woke.empty() || lit(woke.back()) < 1000) && cyc / CLK_HZ * 1e3 - t0 < 3000);
+    fprintf(stderr, "tb: the picture came back %.0f ms after waking\n", cyc / CLK_HZ * 1e3 - t0);
+    run_ms(200, &woke);
     // the last frame after waking against everything the first run showed
     double best = 0; size_t at = 0;
     for (size_t i = 0; i < after.size(); i++) {
@@ -290,6 +308,11 @@ static int sleep_test(const std::vector<uint8_t> &fw, const std::vector<uint8_t>
     top->cont1_key = 0x10000000;
     std::vector<std::vector<uint32_t>> pressed;
     run_ms(600, &pressed);
+    if (!boot.empty()) dump("1_saved", boot.back());
+    for (size_t i = 0; i < after.size(); i += 50) dump(("2_after_" + std::to_string(i)).c_str(), after[i]);
+    if (!after.empty()) dump("2_after_last", after.back());
+    for (size_t i = 0; i < woke.size(); i += 6) dump(("3_woke_" + std::to_string(i)).c_str(), woke[i]);
+    if (!pressed.empty()) dump("4_pressed", pressed.back());
     double still = 0;
     for (size_t i = 0; i < after.size(); i++) still = std::max(still, same_frac(pressed.back(), after[i]));
     fprintf(stderr, "tb: Start pressed after waking: %.2f%% like the screen it woke on\n", still * 100);
@@ -306,7 +329,7 @@ int main(int argc, char **argv)
     const char *fw_path = "../build/traders_fw_sim.bin", *pack_path = "../build/traders_data.bin";
     double run_for = 1500;
     bool sleep = false, wake_late = false;
-    double save_at = 3000;
+    double save_at = 11000;            // the main menu (the film skipped)
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         if (a == "--fw" && i + 1 < argc) fw_path = argv[++i];
