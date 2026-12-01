@@ -56,6 +56,12 @@ traders-decomp's `crt_native.c`).
 To play: in the main menu, Up makes Player 1 HUMAN; Start begins, and
 Start again past the Control Menu.
 
+While the game is paused (Start), the sound is muted and the picture is
+dimmed with GAME PAUSED across it, in the main menu's heading font; Start
+again carries on. (The original keeps the music playing through a pause: it
+still runs underneath, so it comes back where it has got to. The desktop
+build has both as Options; here they are always on.)
+
 One player at most is human, since the Pocket has one controller: choosing
 another player (Right for Player 2, and so on) makes that one human and the
 previous one a computer again; choosing the human player makes it a

@@ -27,6 +27,7 @@
 #include "host.h"
 #include "pocket_hw.h"
 #include "libc/vfs.h"
+#include "host/gamefont.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -313,26 +314,110 @@ static void poll_buttons(CPU *cpu)
     }
 }
 
+/* ---- the pause -------------------------------------------------------------
+ *
+ * While the game's pause routine waits for P (g_game_paused, host/screen.h)
+ * the sound is muted and the picture shows GAME PAUSED, as the desktop's
+ * Options do (here always). There is no overlay layer: the picture is dimmed
+ * through the hardware palette (the game's own palette is left alone, so
+ * nothing changes for the game), and the words are drawn into the frame in
+ * the main menu's heading font (FONTS.PP, traders-decomp gamefont.c) with two
+ * palette entries the frame does not use, white and black. The frame under
+ * them is kept and put back when the game carries on. */
+void audio_mute(int on);                /* pocket_audio.c */
+
+static int s_paused;                    /* GAME PAUSED is up */
+static int s_font_tried;
+static int s_ink, s_shadow;             /* the palette entries of the words */
+static uint8_t s_under[320 * 200];      /* the frame without the words */
+
+typedef struct { uint8_t *vram; uint8_t colour; } Pen;
+static void put_px(int x, int y, void *ctx)
+{
+    Pen *p = ctx;
+    if (x >= 0 && x < 320 && y >= 0 && y < 200) p->vram[y * 320 + x] = p->colour;
+}
+
+static void fonts_load(void)
+{
+    s_font_tried = 1;
+    FILE *f = fopen("FONTS.PP", "rb");
+    if (!f) return;
+    static uint8_t packed[1024];
+    size_t n = fread(packed, 1, sizeof packed, f);
+    fclose(f);
+    if (!gamefont_load(packed, n)) fprintf(stderr, "traders: FONTS.PP not as expected\n");
+}
+
+/* the frame as the game left it into s_under, then the words over it */
+static void pause_draw(uint8_t *vram)
+{
+    memcpy(s_under, vram, sizeof s_under);
+    static uint16_t used[256];
+    memset(used, 0, sizeof used);
+    for (unsigned i = 0; i < sizeof s_under; i++) used[s_under[i]] += used[s_under[i]] < 0xFFFF;
+    s_ink = -1; s_shadow = -1;                          /* the two least used */
+    for (int i = 255; i >= 0; i--) {
+        if (s_ink < 0 || used[i] < used[s_ink]) { s_shadow = s_ink; s_ink = i; }
+        else if (s_shadow < 0 || used[i] < used[s_shadow]) s_shadow = i;
+    }
+    const GameFont *ft = gamefont_big();
+    if (!ft) return;
+    const char *t = "GAME PAUSED";
+    int x = (320 - gamefont_width(ft, t)) / 2, y = (200 - ft->h) / 2;
+    Pen p = { vram, (uint8_t)s_shadow };
+    gamefont_draw(ft, x + 1, y + 1, t, put_px, &p);
+    p.colour = (uint8_t)s_ink;
+    gamefont_draw(ft, x, y, t, put_px, &p);
+}
+
 /* ---- the picture ----------------------------------------------------------- */
 
-static uint8_t s_pal_sent[256][3];
+static uint32_t s_hw_pal[256];          /* what the hardware palette holds */
 static int s_pal_valid;
+
+/* 00RRGGBB, as the desktop's dark grey (32,32,32) at alpha 176 over it */
+static uint32_t dim(uint32_t c)
+{
+    uint32_t o = 0;
+    for (int s = 0; s <= 16; s += 8) o |= (((c >> s & 255) * 79 / 255) + 22) << s;
+    return o;
+}
 
 static void present(CPU *cpu)
 {
+    uint8_t *vram = cpu->mem + 0xA0000;
+    int composed = 0;
     if (g_vga_dirty && vga_unchained()) {
         g_vga_dirty = 0;
-        vga_compose(cpu, cpu->mem + 0xA0000);
+        vga_compose(cpu, vram);
+        composed = 1;
+    }
+    if (g_game_paused && !s_paused) {                   /* the game has paused */
+        if (!s_font_tried) fonts_load();
+        pause_draw(vram);
+        s_paused = 1;
+        s_pal_valid = 0;
+        audio_mute(1);
+    } else if (g_game_paused && composed) {             /* it drew while paused */
+        pause_draw(vram);
+        s_pal_valid = 0;
+    } else if (!g_game_paused && s_paused) {            /* it carries on */
+        memcpy(vram, s_under, sizeof s_under);
+        s_paused = 0;
+        s_pal_valid = 0;
+        audio_mute(0);
     }
     const uint8_t (*pal)[3] = g_dos.video.palette;
     for (int i = 0; i < 256; i++) {
-        if (s_pal_valid && pal[i][0] == s_pal_sent[i][0] && pal[i][1] == s_pal_sent[i][1] &&
-            pal[i][2] == s_pal_sent[i][2]) continue;
-        uint8_t r = (uint8_t)((pal[i][0] & 63) << 2 | (pal[i][0] & 63) >> 4);
-        uint8_t g = (uint8_t)((pal[i][1] & 63) << 2 | (pal[i][1] & 63) >> 4);
-        uint8_t b = (uint8_t)((pal[i][2] & 63) << 2 | (pal[i][2] & 63) >> 4);
-        hw_wr(R_PALETTE + (uint32_t)i * 4, (uint32_t)r << 16 | (uint32_t)g << 8 | b);
-        memcpy(s_pal_sent[i], pal[i], 3);
+        uint32_t r = (uint32_t)((pal[i][0] & 63) << 2 | (pal[i][0] & 63) >> 4);
+        uint32_t g = (uint32_t)((pal[i][1] & 63) << 2 | (pal[i][1] & 63) >> 4);
+        uint32_t b = (uint32_t)((pal[i][2] & 63) << 2 | (pal[i][2] & 63) >> 4);
+        uint32_t c = r << 16 | g << 8 | b;
+        if (s_paused) c = i == s_ink ? 0xFFFFFF : i == s_shadow ? 0 : dim(c);
+        if (s_pal_valid && s_hw_pal[i] == c) continue;
+        hw_wr(R_PALETTE + (uint32_t)i * 4, c);
+        s_hw_pal[i] = c;
     }
     s_pal_valid = 1;
 }

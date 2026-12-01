@@ -58,11 +58,16 @@ static void speaker_update(void)
     hw_wr(R_SPK_ON, (s_p61 & 3) == 3);
 }
 
+/* the master volume; 0 while the game is paused (pocket.c) */
+static int s_muted;
+static void volume_update(void) { hw_wr(R_VOLUME, s_muted ? 0 : 256 * 7 / 10); }
+void audio_mute(int on) { s_muted = on; volume_update(); }
+
 void audio_init(int want_device)
 {
     (void)want_device;
     s_sys_hz = hw_rd(R_SYS_HZ);
-    hw_wr(R_VOLUME, 256 * 7 / 10);
+    volume_update();
     for (unsigned r = 1; r < 256; r++)                   /* the chip quiet */
         if (r != 2 && r != 3 && r != 4) opl_write((uint8_t)r, 0);
     speaker_update();
@@ -74,7 +79,7 @@ void audio_init(int want_device)
  * already set up. */
 void audio_restore(void)
 {
-    hw_wr(R_VOLUME, 256 * 7 / 10);
+    volume_update();
     for (unsigned r = 1; r < 256; r++) {
         if (r == 2 || r == 3 || r == 4 || (r >= 0xB0 && r <= 0xB8)) continue;
         while (hw_rd(R_OPL_FREE) == 0) { }
