@@ -1,0 +1,78 @@
+# The game's text, changed for the Pocket's buttons (firmware/pocket.c has
+# the mapping). tools/mkpack.py applies this to the copies of GERMAN.TXT and
+# T.EXE it puts in the data pack; the files in your game directory are not
+# touched, and only these few lines are kept here, not the game's text.
+#
+#   GERMAN.TXT:LINE | original | replacement
+#       one line of the text file (all of the game's text, English included,
+#       one string per line, numbered from 1). The original must match.
+#       The game reads the file into a 4,516-byte buffer and stops at 4,500
+#       bytes, so mkpack refuses a result longer than that. Each line below
+#       belongs to one menu panel only ('@' and '*' end a panel).
+#   T.EXE:0xOFFSET | original | replacement
+#       a string in T.EXE's data (file offset); the replacement must not be
+#       longer, and is padded with NULs.
+#
+# Spaces around the '|' separators are not part of the text.
+
+# main menu (2A18:00CB): the HUMAN/COMPUTER values are drawn from column 20
+GERMAN.TXT:115 | F1: PLAYER 1........ | UP:     PLAYER 1....
+GERMAN.TXT:116 | F2: PLAYER 2........ | RIGHT:  PLAYER 2....
+GERMAN.TXT:117 | F3: PLAYER 3........ | DOWN:   PLAYER 3....
+GERMAN.TXT:118 | F4: PLAYER 4........ | LEFT:   PLAYER 4....
+GERMAN.TXT:120 | F6: DIFFICULTY | Y:      DIFFICULTY
+GERMAN.TXT:121 | F7: PREFERENCES | X:      PREFERENCES
+GERMAN.TXT:122 | F8: DISK-MENU | SELECT: DISK-MENU
+GERMAN.TXT:123 | F9: INFO | R:      INFO
+GERMAN.TXT:125 | RETURN: START GAME | START: START GAME
+# Q (quit to DOS): there is no DOS to go back to
+GERMAN.TXT:301 | Q: QUIT |
+
+# difficulty (2A18:0435)
+GERMAN.TXT:128 | F1: LEVEL.............. | A:  LEVEL..............
+GERMAN.TXT:136 | RETURN: BACK TO MAIN-MENU | START: BACK TO MAIN-MENU
+# its custom level (2A18:0659) labels the six items from a table in T.EXE
+T.EXE:0x2DF9B | F5: | X:
+T.EXE:0x2DF9F | F6: | Y:
+T.EXE:0x2DFA3 | F7: | L:
+T.EXE:0x2DFA7 | F8: | R:
+T.EXE:0x2DFAB | F9: | UP:
+T.EXE:0x2DFAF | F10: | DN:
+
+# preferences (2A18:0A2C)
+GERMAN.TXT:146 | F1: INITIAL CASH....... | A:  INITIAL CASH.......
+GERMAN.TXT:147 | F2: TARGET............. | B:  TARGET.............
+GERMAN.TXT:148 | F3: LOTTO RETURNS...... | X:  LOTTO RETURNS......
+GERMAN.TXT:149 | F4: TIME LIMIT......... | Y:  TIME LIMIT.........
+GERMAN.TXT:150 | F5: LAND TYPE.......... | L:  LAND TYPE..........
+GERMAN.TXT:151 | F6: ROBOT CYCLE........ | R:  ROBOT CYCLE........
+GERMAN.TXT:153 | CURSORS: PLAYFIELD..... X | D-PAD:   PLAYFIELD..... X
+GERMAN.TXT:158 | RETURN: BACK TO MAIN-MENU | START: BACK TO MAIN-MENU
+GERMAN.TXT:299 | S:  SOUND.............. | SELECT: SOUND..........
+
+# disk menu (2A18:0FBD)
+GERMAN.TXT:171 | L: LOAD SAVED GAME | Y: LOAD SAVED GAME
+GERMAN.TXT:172 | S: SAVE GAME | X: SAVE GAME
+GERMAN.TXT:174 | RETURN: BACK TO MAIN MENU | START: BACK TO MAIN MENU
+
+# "game in memory" warning (2A18:12AC); the original says O, which the game
+# never reads (it wants A or V)
+GERMAN.TXT:189 | N: START NEW GAME. | Y: START NEW GAME.
+GERMAN.TXT:190 | O: CONTINUE OLD GAME. | A: CONTINUE OLD GAME.
+
+# info (2A18:1269)
+GERMAN.TXT:276 | PRESS RETURN | PRESS A
+
+# control menu (2A18:19C3): on the Pocket a human player is always on the
+# D-pad and A (control set 4, RIGHT KEYS: the cursor keys and Ins), and
+# the menu does not change it (firmware/pocket.c), so the players have no
+# buttons here. A control set is drawn in a 16-character field (2A18:1B25).
+GERMAN.TXT:278 | F1 PLAYER 1 | PLAYER 1
+GERMAN.TXT:279 | F2 PLAYER 2 | PLAYER 2
+GERMAN.TXT:280 | F3 PLAYER 3 | PLAYER 3
+GERMAN.TXT:281 | F4 PLAYER 4 | PLAYER 4
+GERMAN.TXT:289 | RIGHT KEYS | POCKET D-PAD + A
+GERMAN.TXT:283 | RETURN TO CONTINUE | START TO CONTINUE
+
+# joystick calibration (2A18:1BAF)
+GERMAN.TXT:292 | ESC TO ABORT | B TO ABORT

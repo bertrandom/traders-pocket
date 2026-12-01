@@ -1,0 +1,36 @@
+{
+    "data": {
+        "magic": "APF_VER_1",
+        "data_slots": [
+            {
+                "name": "Firmware",
+                "id": 0,
+                "required": true,
+                "parameters": "0x8",
+                "filename": "traders_fw.bin",
+                "address": "0x00000000"
+            },
+            {
+                "name": "Game data",
+                "id": 1,
+                "required": true,
+                "parameters": "0x8",
+                "filename": "traders_data.bin",
+                "address": "0x01000000"
+            },
+            {
+                "name": "Saved game",
+                "id": 2,
+                "required": false,
+                "nonvolatile": true,
+                "parameters": "0x20",
+                "filename": "traders.sav",
+                "address": "0x20000000",
+                "size_maximum": "0x1000",
+                "extensions": [
+                    "sav"
+                ]
+            }
+        ]
+    }
+}

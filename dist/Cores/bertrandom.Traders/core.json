@@ -1,0 +1,36 @@
+{
+    "core": {
+        "magic": "APF_VER_1",
+        "metadata": {
+            "platform_ids": [
+                "traders"
+            ],
+            "shortname": "Traders",
+            "description": "Traders (1992, Linel) recompiled, on a RISC-V CPU in the FPGA",
+            "author": "bertrandom",
+            "url": "",
+            "version": "0.1.0",
+            "date_release": "2026-12-01"
+        },
+        "framework": {
+            "target_product": "Analogue Pocket",
+            "version_required": "1.1",
+            "sleep_supported": false,
+            "dock": {
+                "supported": true,
+                "analog_output": false
+            },
+            "hardware": {
+                "link_port": false,
+                "cartridge_adapter": -1
+            }
+        },
+        "cores": [
+            {
+                "name": "default",
+                "id": 0,
+                "filename": "traders.rbf_r"
+            }
+        ]
+    }
+}
