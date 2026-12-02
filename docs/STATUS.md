@@ -18,7 +18,7 @@ Built and simulated; **not yet run on a real Pocket.**
 | the desktop build after the shared changes | the same dispatch, INT 8 and FXDRIVER counts and the same pictures as before the host split |
 | the whole core over the APF bridge | Verilator (`make -C sim core`, about 30 min): `core_top.v` with the template's bridge command handler; the firmware, the pack (at 16 MiB) and a save written over the bridge as the Pocket does it, the CPU starts, the game boots to its loading screen, then [0010] and the save read back: identical, the data slot table saying 4 KiB. PASS |
 | the file layer | `make -C firmware test-vfs`: the pack, SAVEGAME.DAT written, through the save RAM and a power cycle, read back the same |
-| bitstream | Quartus Prime Lite 18.1 in `raetro/quartus:pocket` (Docker, x86 emulation, ~20 min): 5,496 ALMs (30%), 204 of 308 block RAMs, 12 DSP blocks; timing met at every corner with seed 8 (worst setup +0.686 ns at 49.152 MHz, worst hold +0.167 ns). With save states on, seed 4 misses by 0.009 ns; seeds 5 and 7 meet it with less margin; seed 2 (SkyRoads') misses since the save RAM grew |
+| bitstream | Quartus Prime Lite 18.1 in `raetro/quartus:pocket` (Docker, x86 emulation, ~20 min): 5,496 ALMs (30%), 204 of 308 block RAMs, 12 DSP blocks; timing met at every corner with seed 1 (worst setup +0.575 ns at 49.152 MHz, worst hold +0.126 ns), on a project fresh from `make project`, in CI (seeds 1-10 on 2026-12-02: 1, 2, 3, 7 and 9 meet timing; 4, 5, 6, 8 and 10 miss, 8 by 0.201 ns: its +0.686 ns before was a hand-edited project, and which seeds meet timing depends even on the order of the project's lines) |
 | JSON files | adapted from the SkyRoads core's (checked against Analogue's documentation there) |
 
 ## Not checked

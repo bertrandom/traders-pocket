@@ -26,11 +26,14 @@ mv "$QSF.new" "$QSF"
     # one process: Quartus's parallel helpers crash under x86 emulation
     # (Docker on Apple silicon) and leave the synthesis waiting for them
     echo "set_global_assignment -name NUM_PARALLEL_PROCESSORS 1"
-    # the system clock closes with little margin (the CPU's decode). With the
-    # 4 KiB save RAM, seed 2 (SkyRoads') missed by 0.2 ns. With save states
-    # on (savestate_supported), seed 4 misses by 0.009 ns; 5, 7 and 8 meet
-    # it, 8 with the most to spare (+0.686 ns setup, +0.167 ns hold)
-    echo "set_global_assignment -name SEED ${SEED:-8}"
+    # the system clock closes with little margin (the CPU's decode), and
+    # which seeds meet it depends on everything in the project, even the
+    # order of these lines: seeds are chosen on a project fresh from this
+    # script. Seeds 1-10 in CI (2026-12-02): 1, 2, 3, 7 and 9 meet timing, 1
+    # with the most setup margin (+0.575 ns setup, +0.126 ns hold); 4, 5, 6,
+    # 8 and 10 miss (8 by 0.201 ns: its +0.686 ns earlier was a hand-edited
+    # project)
+    echo "set_global_assignment -name SEED ${SEED:-1}"
     # the template ships the DDIO clock pin's IP but does not use it
     echo "set_global_assignment -name QIP_FILE core/pin_ddio_clk.qip"
     echo "set_global_assignment -name SEARCH_PATH ../../vendor/Hazard3/hdl"
