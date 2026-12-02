@@ -24,6 +24,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
+      # the Quartus image unpacks to more than the runner has free (about
+      # 14 GB): remove preinstalled toolchains this build does not use
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/go \
+            /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/Ruby /usr/local/share/boost \
+            /usr/share/swift /usr/local/julia* /usr/local/share/chromium
+          sudo docker image prune --all --force > /dev/null
+          df -h /
+
       - uses: actions/checkout@v4
 
       - name: Version
