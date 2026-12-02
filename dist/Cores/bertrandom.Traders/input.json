@@ -7,12 +7,12 @@
                 "mappings": [
                     {
                         "id": 0,
-                        "name": "Fire; in menus as shown",
+                        "name": "Fire / Choose",
                         "key": "pad_btn_a"
                     },
                     {
                         "id": 1,
-                        "name": "Return; back",
+                        "name": "Return / Back",
                         "key": "pad_btn_b"
                     },
                     {
@@ -27,22 +27,22 @@
                     },
                     {
                         "id": 4,
-                        "name": "Slower (hold); menus: as shown",
+                        "name": "Slower (hold)",
                         "key": "pad_trig_l"
                     },
                     {
                         "id": 5,
-                        "name": "Faster (hold); menus: as shown",
+                        "name": "Faster (hold)",
                         "key": "pad_trig_r"
                     },
                     {
                         "id": 6,
-                        "name": "Pause; start, continue, back",
+                        "name": "Pause / Start",
                         "key": "pad_btn_start"
                     },
                     {
                         "id": 7,
-                        "name": "Weekly Balance: to main menu; disk menu",
+                        "name": "Disk Menu / Exit",
                         "key": "pad_btn_select"
                     }
                 ]

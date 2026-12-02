@@ -95,6 +95,13 @@ jobs:
           test -f build/package/Platforms/_images/traders.bin
           cd build/package && zip -r -X "../${{ steps.version.outputs.zip }}" Cores Platforms
 
+      # the openfpga-library catalog's own check of a core's zip (input.json
+      # names at most 19 characters, and so on)
+      - name: Validate
+        uses: openfpga-library/openfpga-toolkit/validate-core@v0
+        with:
+          zip-path: build/${{ steps.version.outputs.zip }}
+
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.version.outputs.zip }}
