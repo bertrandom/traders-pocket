@@ -40,7 +40,8 @@ Built and simulated; **not yet run on a real Pocket.**
   film". It plays without sound (the game loads its music after it).
 - Quit (Q in the main menu) is not on a button; there is no DOS to return to.
 - Boot: the Pocket loads 6.8 MB from the SD card before the core starts,
-  then the film and the loading screen: about 13 s to the main menu.
+  then the loading screen: about 8 s to the main menu (about 13 s with
+  the film, when "Skip intro film" is turned off).
 
 ## Next
 

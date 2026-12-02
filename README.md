@@ -25,9 +25,10 @@ game code, so neither is for distribution: build both from your own copy.
 
 ## Settings
 
-Core Settings in the Pocket's menu: **Skip intro film** (off by default)
-goes straight from power-on to the loading screen, saving about 4.5 s. It
-is remembered, and takes effect at the next start of the core.
+Core Settings in the Pocket's menu: **Skip intro film** (on by default)
+goes straight from power-on to the loading screen, saving about 4.5 s.
+Turned off, the Linel film plays first. It is remembered, and takes effect
+at the next start of the core.
 
 ## Controls
 

@@ -10,7 +10,7 @@
                 "address": "0x60000000",
                 "persist": true,
                 "writeonly": true,
-                "defaultval": 0,
+                "defaultval": 1,
                 "value": 1
             }
         ],
