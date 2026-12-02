@@ -145,24 +145,48 @@ void plat_halt(int code);
 void exit(int code) { plat_halt(code); for (;;) {} }
 void abort(void) { plat_halt(134); for (;;) {} }
 
-/* a bump allocator: nothing on the Pocket frees memory in a loop */
+/* A stack-like allocator: blocks are taken from the top of the heap, and a
+ * freed block is given back once every block above it is free too. Nothing
+ * on the Pocket frees memory in a loop; what is freed is a buffer used for
+ * a while and let go (an EXE file while it is loaded, the memory under the
+ * intro film), and giving it back keeps it out of every save state (the heap
+ * up to libc_brk is saved). */
 extern char _end[], _heap_end[];
+typedef struct blk { struct blk *prev; uint32_t size, freed, pad; } blk;   /* 16 bytes */
 static char *s_brk;
+static blk *s_top;                      /* the highest block, NULL when none */
 void *malloc(size_t n)
 {
-    char *p;
     if (!s_brk) s_brk = (char *)(((uintptr_t)_end + 15) & ~(uintptr_t)15);
     n = (n + 15) & ~(size_t)15;
-    if (s_brk + n > _heap_end) return NULL;
-    p = s_brk;
-    s_brk += n;
-    return p;
+    if (s_brk + sizeof(blk) + n > _heap_end) return NULL;
+    blk *b = (blk *)s_brk;
+    b->prev = s_top; b->size = (uint32_t)n; b->freed = 0;
+    s_top = b;
+    s_brk += sizeof(blk) + n;
+    return b + 1;
+}
+void free(void *p)
+{
+    if (!p) return;
+    ((blk *)p - 1)->freed = 1;
+    while (s_top && s_top->freed) {     /* the top is free: give it back */
+        s_brk = (char *)s_top;
+        s_top = s_top->prev;
+    }
 }
 /* the heap's end so far (save states) */
 char *libc_brk(void) { return s_brk ? s_brk : (char *)(((uintptr_t)_end + 15) & ~(uintptr_t)15); }
 void *calloc(size_t n, size_t m) { void *p = malloc(n * m); if (p) memset(p, 0, n * m); return p; }
-void *realloc(void *p, size_t n) { void *q = malloc(n); if (q && p) memcpy(q, p, n); return q; }
-void free(void *p) { (void)p; }
+void *realloc(void *p, size_t n)
+{
+    if (!p) return malloc(n);
+    blk *b = (blk *)p - 1;
+    if (n <= b->size) return p;
+    void *q = malloc(n);
+    if (q) { memcpy(q, p, b->size); free(p); }
+    return q;
+}
 
 /* ---- stdio: formatted output to the debug register ---------------- */
 #include "file.h"

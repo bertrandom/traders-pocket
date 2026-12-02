@@ -424,28 +424,39 @@ static void present(CPU *cpu)
 
 /* ---- save states (savestate.c) ---------------------------------------------
  *
- * What the RAM does not hold: the VRAM (copied into RAM here, as it can be
- * read), the palette (sent again from the DOS state), the OPL2 and the
- * speaker (pocket_audio.c keeps what it wrote), the volume. The save RAM
+ * What the RAM does not hold: the palette (sent again from the DOS state),
+ * the OPL2 and the speaker (pocket_audio.c keeps what it wrote), the volume.
+ * The VRAM is in the state already: the window onto it sits at
+ * g_mem_raw + A0000, inside the RAM a state copies, so the copy reads it.
+ * Loaded into a running game, the copy writes it back through the window;
+ * loaded at start-up (waking), before the window is set, it lands in the
+ * SDRAM under it, and is moved into the VRAM here. The save RAM
  * (traders.sav) is not in a save state: SAVEGAME.DAT is read from it again,
  * so that a disk save made since the state was saved is kept. */
 void ss_poll(void);
 void ss_boot(void);
 void audio_restore(void);
-static uint8_t s_vram_copy[65536];
 
 void ss_platform_save(void)
 {
     s_cyc_saved = cycles();
-    memcpy(s_vram_copy, g_mem_raw + 0xA0000, sizeof s_vram_copy);
 }
 
 void ss_platform_restore(void)
 {
     s_cyc_off = 0;
     s_cyc_off = s_cyc_saved - raw_cycles();
-    hw_wr(R_VRAM_BASE, (uint32_t)(uintptr_t)(g_mem_raw + 0xA0000));
-    memcpy(g_mem_raw + 0xA0000, s_vram_copy, sizeof s_vram_copy);
+    uint32_t win = (uint32_t)(uintptr_t)(g_mem_raw + 0xA0000);
+    if (hw_rd(R_VRAM_BASE) != win) {    /* waking: the picture is in the SDRAM */
+        static uint8_t bounce[4096];
+        for (uint32_t o = 0; o < 65536; o += sizeof bounce) {
+            hw_wr(R_VRAM_BASE, 0xFFFF0000u);                /* the SDRAM */
+            memcpy(bounce, g_mem_raw + 0xA0000 + o, sizeof bounce);
+            hw_wr(R_VRAM_BASE, win);                        /* the VRAM */
+            memcpy(g_mem_raw + 0xA0000 + o, bounce, sizeof bounce);
+        }
+    }
+    hw_wr(R_VRAM_BASE, win);
     s_pal_valid = 0;                    /* present() sends every colour */
     g_vga_dirty = 1;
     audio_restore();
@@ -505,7 +516,20 @@ static void sim_report(void)
         host_key(keys[ik].sc & 0x7F, keys[ik].ascii, !(keys[ik].sc & 0x80));
         ik++;
     }
-    if (++frames % 35 == 0) {
+    static int ss_shown;
+    ++frames;
+    if (!ss_shown && ms >= 9000) {      /* what a save state would hold now (the main menu) */
+        ss_shown = 1;
+        extern char __data_start[], _end[], _stack_top[];
+        char *libc_brk(void);
+        uint32_t sp;
+        __asm__ volatile ("mv %0, sp" : "=r"(sp));
+        fprintf(stderr, "[ss] data+bss %lu KB, heap %lu KB, stack %lu KB\n",
+                (unsigned long)((uintptr_t)_end - (uintptr_t)__data_start) / 1024,
+                (unsigned long)((uintptr_t)libc_brk() - (uintptr_t)_end) / 1024,
+                (unsigned long)((uintptr_t)_stack_top - sp) / 1024);
+    }
+    if (frames % 35 == 0) {
         unsigned nz = 0, pal = 0;
         for (unsigned i = 0; i < 64000; i += 16) nz += g_cpu->mem[0xA0000 + i] != 0;
         for (unsigned i = 0; i < 256; i++) pal += g_dos.video.palette[i][0] + g_dos.video.palette[i][1] + g_dos.video.palette[i][2];

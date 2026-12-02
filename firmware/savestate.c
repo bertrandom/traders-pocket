@@ -19,16 +19,23 @@
  * loaded while the game runs).
  *
  * The blob is only good for the same firmware: its header has a hash of
- * the code and constant data, and a load with another one is ignored. */
+ * the code and constant data, and a load with another one is ignored.
+ *
+ * The RAM and the heap are packed, as the Pocket reads the whole blob over
+ * its bridge and writes it to the card: much of it is zero (the DOS memory
+ * above the game, buffers). Words, in records: a word (zeros << 16 | literals),
+ * that many zero words, then the literal words. They are unpacked in C, as
+ * that code's own variables are on the stack, not in what it unpacks; the
+ * stack (a few hundred bytes) stays as it is, for ss_resume. */
 #include "pocket_hw.h"
 #include <stdint.h>
 #include <string.h>
 
 #define SS_MAGIC   0x53535254u          /* 'TRSS' */
-#define SS_VERSION 1u
+#define SS_VERSION 2u
 #define SS_NREG    3
 
-typedef struct { uint32_t dst, len, src; } SsRegion;
+typedef struct { uint32_t dst, len, src, plen; } SsRegion;  /* plen: packed bytes, 0 raw */
 typedef struct {
     uint32_t magic, version, build, nreg;
     SsRegion reg[SS_NREG];
@@ -68,9 +75,44 @@ static void dcache_evict(void)
     for (uint32_t i = 0; i < 32768 / 4; i += 4) (void)p[i];
 }
 
+/* n words at src packed to dst, at most cap bytes: the bytes written, or 0 */
+static uint32_t pack(uint32_t *dst, const uint32_t *src, uint32_t n, uint32_t cap)
+{
+    uint32_t *o = dst, *end = dst + cap / 4, i = 0;
+    while (i < n) {
+        uint32_t z = 0, l = 0;
+        while (i + z < n && z < 0xFFFF && src[i + z] == 0) z++;
+        uint32_t j = i + z;
+        /* literals up to a pair of zero words (one alone is cheaper inline) */
+        while (j + l < n && l < 0xFFFF &&
+               !(src[j + l] == 0 && (j + l + 1 >= n || src[j + l + 1] == 0))) l++;
+        if (o + 1 + l > end) return 0;
+        *o++ = z << 16 | l;
+        for (uint32_t k = 0; k < l; k++) *o++ = src[j + k];
+        i = j + l;
+    }
+    return (uint32_t)(o - dst) * 4;
+}
+
+/* the other way; 1 when the records filled exactly n words */
+static int unpack(uint32_t *dst, const uint32_t *src, uint32_t n, uint32_t plen)
+{
+    const uint32_t *in = src, *in_end = src + plen / 4;
+    uint32_t i = 0;
+    while (i < n) {
+        if (in >= in_end) return 0;
+        uint32_t t = *in++, z = t >> 16, l = t & 0xFFFF;
+        if (z + l > n - i || (uint32_t)(in_end - in) < l) return 0;
+        while (z--) dst[i++] = 0;
+        while (l--) dst[i++] = *in++;
+    }
+    return in == in_end;
+}
+
 /* the changing RAM into a blob at base (a header, then the regions):
- * .data to the heap's end, and the stack from here up (this function's
- * callers included: noinline, so that its frame is below theirs) */
+ * .data to the heap's end (packed), and the stack from here up (this
+ * function's callers included: noinline, so that its frame is below
+ * theirs) */
 static __attribute__((noinline)) uint32_t snapshot(uint32_t base)
 {
     SsHeader *h = (SsHeader *)(uintptr_t)base;
@@ -85,9 +127,18 @@ static __attribute__((noinline)) uint32_t snapshot(uint32_t base)
     h->reg[2].len = (uint32_t)(uintptr_t)_stack_top - sp;
     at = (sizeof *h + 15) & ~15u;
     for (uint32_t i = 0; i < SS_NREG; i++) {
-        h->reg[i].src = base + at;
-        memcpy((void *)(uintptr_t)h->reg[i].src, (const void *)(uintptr_t)h->reg[i].dst, h->reg[i].len);
-        at = (at + h->reg[i].len + 15) & ~15u;
+        SsRegion *r = &h->reg[i];
+        r->src = base + at;
+        r->plen = 0;
+        if (i < 2) {                    /* the RAM and the heap: packed */
+            r->plen = pack((uint32_t *)(uintptr_t)r->src, (const uint32_t *)(uintptr_t)r->dst,
+                           r->len / 4, STAGE_SIZE - at);
+            if (!r->plen) return STAGE_SIZE + 1;            /* (never: it shrinks) */
+            at = (at + r->plen + 15) & ~15u;
+        } else {
+            memcpy((void *)(uintptr_t)r->src, (const void *)(uintptr_t)r->dst, r->len);
+            at = (at + r->len + 15) & ~15u;
+        }
     }
     h->magic = SS_MAGIC;
     h->version = SS_VERSION;
@@ -117,9 +168,10 @@ static void ss_save(void)
 static int region_ok(const SsRegion *r)
 {
     uint32_t ram0 = (uint32_t)(uintptr_t)__data_start, ram1 = (uint32_t)(uintptr_t)_stack_top;
-    return r->len % 4 == 0 && r->dst % 4 == 0 && r->src % 4 == 0 &&
+    uint32_t stored = r->plen ? r->plen : r->len;
+    return r->len % 4 == 0 && r->dst % 4 == 0 && r->src % 4 == 0 && r->plen % 4 == 0 &&
            r->dst >= ram0 && r->dst <= ram1 && r->len <= ram1 - r->dst &&
-           r->src >= STAGE_BASE && r->len <= STAGE_SIZE && r->src - STAGE_BASE <= STAGE_SIZE - r->len;
+           r->src >= STAGE_BASE && stored <= STAGE_SIZE && r->src - STAGE_BASE <= STAGE_SIZE - stored;
 }
 
 /* a blob was written to the staging area: put it back and carry on from
@@ -133,8 +185,20 @@ static void ss_load(void)
         h->build != build_hash())
         return;
     for (uint32_t i = 0; i < SS_NREG; i++)
-        if (!region_ok(&h->reg[i])) return;
-    ss_resume(h->reg, SS_NREG, &s_ctx);
+        if (!region_ok(&h->reg[i]) || (i < 2) != (h->reg[i].plen != 0)) return;
+    /* from here the RAM is being replaced: no going back. The packed
+     * regions first (this code's variables are on the stack, which they do
+     * not include), then the stack itself in ss_resume, which returns into
+     * the poll that saved. */
+    __asm__ volatile ("csrci mstatus, 8");
+    for (uint32_t i = 0; i < 2; i++) {
+        const SsRegion *r = &h->reg[i];
+        if (!unpack((uint32_t *)(uintptr_t)r->dst, (const uint32_t *)(uintptr_t)r->src, r->len / 4, r->plen)) {
+            hw_wr(R_SS_CTRL, 2);
+            for (;;) { }                /* half loaded: nothing sane to return to */
+        }
+    }
+    ss_resume(&h->reg[2], 1, &s_ctx);
 }
 
 /* pocket.c: in the poll, once a retrace */

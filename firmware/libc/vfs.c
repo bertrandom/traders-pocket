@@ -148,7 +148,10 @@ FILE *fopen(const char *name, const char *mode)
         if (!wr || mode[0] == 'r') return NULL;      /* "r", "r+" need the file */
         if (!(v = add(name))) return NULL;
     }
-    if (wr && !make_writable(v)) return NULL;
+    /* "r+" (the game opens its data files read-write) copies the file into
+     * RAM only when it is written to (fwrite): an untouched copy would be
+     * 64 KiB of every save state */
+    if (wr && mode[0] != 'r' && !make_writable(v)) return NULL;
     if (mode[0] == 'w') v->size = 0;
     for (int i = 0; i < MAX_FILES; i++)
         if (!s_files[i].fd) {
@@ -189,6 +192,7 @@ size_t fwrite(const void *p, size_t s, size_t n, FILE *f)
     }
     if (f->fd != 3 || !f->writable || s == 0) return 0;
     vfs_node *v = f->node;
+    if (!v->cap && !make_writable(v)) return 0;
     uint32_t want = (uint32_t)(s * n);
     if (f->pos >= v->cap) return 0;
     if (want > v->cap - f->pos) want = (v->cap - f->pos) / (uint32_t)s * (uint32_t)s;

@@ -161,14 +161,20 @@ FAT image file) skips the search.
 - **Sleep and Memories.** The core supports the Pocket's save states.
   The firmware has no interrupts, so a state is saved and loaded in the
   poll every lifted loop makes, once a retrace (`firmware/savestate.c`,
-  from the SkyRoads core). Saving records where (`ss_setjmp`), copies the
-  VRAM into RAM, then the firmware's changing RAM (`.data` to the heap's
-  end: the DOS memory, the lifted CPU, the VGA planes, the files in RAM;
-  and the stack in use) into the SDRAM's staging area, which the Pocket
-  reads from 0x40000000. Loading (at start-up when waking, or in the poll
-  for a Memory) copies the RAM back with no stack (`ss_resume`, crt0.S),
-  returns a second time from `ss_setjmp` and puts back what the CPU cannot
-  read: the VRAM, the palette, the OPL2's registers (`pocket_audio.c`
+  from the SkyRoads core). Saving records where (`ss_setjmp`), then copies
+  the firmware's changing RAM (`.data` to the heap's end: the DOS memory
+  with the VRAM, read through its window, the lifted CPU, the VGA planes,
+  the files written to; and the stack in use) into the SDRAM's staging
+  area, which the Pocket reads from 0x40000000. The RAM and the heap are
+  packed as runs of zero words and literal words: a state on the main menu
+  is about 640 KB, which the Pocket reads over the bridge and writes to the
+  card. The heap holds only what is in use (`free` gives back the top of
+  the heap: the EXE files once loaded), and a data file is copied into RAM
+  only when the game writes to it. Loading (at start-up when waking, or in
+  the poll for a Memory) unpacks the RAM, copies the stack back with no
+  stack (`ss_resume`, crt0.S), returns a second time from `ss_setjmp` and
+  puts back what the CPU cannot read: the VRAM when waking (it lands in
+  the SDRAM under the window), the palette, the OPL2's registers (`pocket_audio.c`
   keeps what it wrote) and the speaker, the volume, and the cycle counter's
   offset, so the game's clock carries on. SAVEGAME.DAT is read again from
   the save RAM, which is not part of a state: a disk save made after a
