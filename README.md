@@ -246,6 +246,13 @@ running the workflow by hand builds only and keeps the zip as an artifact.
 
 See [docs/STATUS.md](docs/STATUS.md).
 
+## AI usage
+
+The firmware, the changes to the SoC, the tools and these docs were
+written with [Claude Code](https://claude.com/claude-code), Anthropic's AI
+coding agent (Claude Opus). Every commit in this repo carries a
+`Co-Authored-By: Claude` line.
+
 ## Credits and licences
 
 Traders is © 1992 Linel. The SoC is the SkyRoads core's; the bitstream
