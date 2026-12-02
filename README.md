@@ -7,12 +7,12 @@
 </p>
 
 **Traders: The Intergalactic Trading Game** (1992, Linel) as an openFPGA
-core. Like the [SkyRoads core](../skyroads-pocket), which this one is built
+core. Like the [SkyRoads core](https://github.com/bertrandom/skyroads-pocket), which this one is built
 from, it is not an emulator: the FPGA holds a small RISC-V computer (the
 SkyRoads SoC: Hazard3 at 49.152 MHz, caches, SDRAM, a 320x200 VGA scan-out,
 jtopl2 for the AdLib, a PC speaker), and that computer runs the game's own
 code, statically recompiled from the DOS executables to C by
-[traders-decomp](../traders-decomp) and compiled for RISC-V.
+[traders-decomp](https://github.com/bertrandom/traders-decomp) and compiled for RISC-V.
 
 ```
   T.EXE, FXDRIVER.EXE, SHOWFILM.EXE ──lift (traders-decomp)──► C ──clang rv32──► traders_fw.bin (data slot 0)
@@ -100,7 +100,8 @@ menu changing under a held button leaves nothing stuck.
 Needs: Homebrew `llvm@22` (clang with the RISC-V target) and `lld`,
 Python 3 with Pillow (for the platform image), Verilator for the
 simulation, Docker with the `raetro/quartus:pocket` image for the bitstream,
-and the sibling checkout `../traders-decomp` with its lift done (its
+and a checkout of [traders-decomp](https://github.com/bertrandom/traders-decomp) next to this one
+(`../traders-decomp`) with its lift done (its
 README: `tools/analyze_traders.py`, `tools/lift_traders.py` for both
 targets, `tools/lift_showfilm.py`, and FXDRIVER.EXE and SHOWFILM.EXE
 unpacked to `work/unpacked/`).
@@ -147,7 +148,7 @@ running the workflow by hand builds only and keeps the zip as an artifact.
   code), pcrecomp's DOS (`src/recomp/dos_compat.c`) and the Traders host's
   machine (`src/host/dos_host.c`: loader, interrupts, the resident driver,
   the EXEC of the intro film; `vga.c`; `crt_native.c`, `sf_native.c`) from
-  `../traders-decomp`, unchanged, with
+  [traders-decomp](https://github.com/bertrandom/traders-decomp), unchanged, with
   `firmware/pocket.c` as the front end in place of the desktop's SDL
   `main.c`. The firmware is loaded at the SDRAM's start and runs in place.
 - **No interrupts.** Every lifted loop polls (`RECOMP_TICK`): the poll reads
