@@ -104,25 +104,58 @@ The trading screens' sign says FAT-MIKE'S PRICE, not the German PREIS of
 the original's pictures (repainted as the picture is unpacked, in
 traders-decomp's `crt_native.c`).
 
-    Main menu     D-pad       the human player: Up 1, Right 2, Down 3, Left 4
-                  Y           difficulty         X        preferences
-                  Select      disk menu          R        info
-                  A, Start    start the game
-    Difficulty    A           level (1-4, then U, your own)
-                  at U:  X Y L R Up Down set the six items in turn
-                  B, Start    back
-    Preferences   A B X Y L R the six settings in turn
-                  D-pad       playfield size     Select   sound on/off
-                  Start       back
-    Disk menu     A save      Y load             B, Start back
-    Warning       A continue the old game        Y start a new one
-    Info          A, B, Start back
-    Control menu  A, Start    continue
-    Playing       D-pad       move               A        fire / choose
-                  B           Return             Start    pause / resume
-                  hold L      slower             hold R   faster
-                  Select      on the Weekly Balance: back to the main menu
-                  L + R + Start                  end the game
+**Main menu**
+
+| Button | Does |
+|---|---|
+| D-pad | the human player: Up 1, Right 2, Down 3, Left 4 |
+| A, Start | start the game |
+| Y | difficulty |
+| X | preferences |
+| R | info |
+| Select | disk menu |
+
+**Difficulty**
+
+| Button | Does |
+|---|---|
+| A | level (1-4, then U, your own) |
+| X, Y, L, R, Up, Down | at level U: the six items in turn |
+| B, Start | back |
+
+**Preferences**
+
+| Button | Does |
+|---|---|
+| A, B, X, Y, L, R | the six settings in turn |
+| D-pad | playfield size |
+| Select | sound on/off |
+| Start | back |
+
+**Disk menu, and the other menus**
+
+| Menu | Button | Does |
+|---|---|---|
+| Disk menu | A | save |
+| | Y | load |
+| | B, Start | back |
+| Warning | A | continue the old game |
+| | Y | start a new one |
+| Info | A, B, Start | back |
+| Control menu | A, Start | continue |
+
+**Playing**
+
+| Button | Does |
+|---|---|
+| D-pad | move |
+| A | fire / choose |
+| B | Return |
+| Start | pause / resume |
+| hold L | slower |
+| hold R | faster |
+| Select | on the Weekly Balance: back to the main menu |
+| L + R + Start | end the game |
 
 To play: in the main menu, Up makes Player 1 HUMAN; Start begins, and
 Start again past the Control Menu.
