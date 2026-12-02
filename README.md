@@ -112,6 +112,7 @@ unpacked to `work/unpacked/`).
     docker run --rm --platform linux/amd64 --network none -v "$PWD:/w" \
         -w /w/build/quartus raetro/quartus:pocket quartus_sh --flow compile ap_core
     make package        # build/package: copy its contents to the SD card's root
+    make package-core   # the same without Assets/: the core alone, no game files
     ./push.sh           # make package, then copy it to the Pocket over USB
 
 `make` takes the game files from `../traders-decomp/original/Traders` and
@@ -126,6 +127,18 @@ because macOS often fails to mount that volume. It finds the disk called
 `Platforms/`, so your saved game is left alone. `./push.sh some.zip` or
 `./push.sh some/dir` copies that instead; `POCKET_DEVICE=/dev/diskNs1` (or a
 FAT image file) skips the search.
+
+### Releases
+
+`.github/workflows/release.yml` builds the core on GitHub: the bitstream
+in the same `raetro/quartus:pocket` image, a check that timing is met, and
+a zip of `Cores/` and `Platforms/` (`make package-core`). Nothing in those
+comes from the game. The firmware and the data pack do, so CI does not
+build them and the release does not include them: build them with `make`
+from your own copy and put them in `Assets/traders/common/` on the card.
+Pushing a tag `vX.Y.Z` that matches `version` in
+`dist/Cores/bertrandom.Traders/core.json` publishes the zip as a release;
+running the workflow by hand builds only and keeps the zip as an artifact.
 
 ## How the game meets the hardware
 

@@ -1,0 +1,88 @@
+# Build the core (the FPGA bitstream) and package it the way the Pocket's SD
+# card wants it (Cores/, Platforms/ at the root of a zip).
+#
+# Only the core: the firmware (traders_fw.bin) and the data pack
+# (traders_data.bin) are built from your own copy of the game, so they are
+# not built here and not in the release. Build them with `make` (README) and
+# put them in Assets/traders/common/ on the SD card.
+#
+#   push a tag vX.Y.Z   build, then publish a release with the zip; the tag
+#                       must match "version" in dist/.../core.json
+#   run it by hand      build only: the zip is kept as a workflow artifact
+name: Build and release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: version
+        run: |
+          CORE=dist/Cores/bertrandom.Traders/core.json
+          VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["core"]["metadata"]["version"])' $CORE)
+          DATE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["core"]["metadata"]["date_release"])' $CORE)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match core.json version $VERSION"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "zip=bertrandom.Traders_${VERSION}_${DATE}.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q zip
+
+      - name: Dependencies
+        run: ./fetch-deps.sh
+
+      - name: Quartus project
+        run: make project
+
+      - name: Bitstream (Quartus Prime Lite 18.1)
+        run: |
+          docker run --rm --network none -v "$PWD:/w" -w /w/build/quartus \
+            raetro/quartus:pocket quartus_sh --flow compile ap_core
+
+      - name: Timing
+        run: |
+          S=build/quartus/output_files/ap_core.sta.summary
+          cat "$S"
+          if grep -q '^Slack : -' "$S"; then
+            echo "::error::timing not met (negative slack in $S)"
+            exit 1
+          fi
+
+      - name: Package
+        run: |
+          make package-core
+          test -f build/package/Cores/bertrandom.Traders/traders.rbf_r
+          cd build/package && zip -r -X "../${{ steps.version.outputs.zip }}" Cores Platforms
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.version.outputs.zip }}
+          path: build/${{ steps.version.outputs.zip }}
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            The core only: `Cores/` and `Platforms/` go to the root of the Pocket's SD card.
+
+            The game itself is not included. Build `traders_fw.bin` and `traders_data.bin` from your own copy of Traders (see the README) and put them in `Assets/traders/common/` on the card.
+        run: |
+          gh release create "$GITHUB_REF_NAME" "build/${{ steps.version.outputs.zip }}" \
+            --title "Traders ${{ steps.version.outputs.version }}" --notes "$NOTES" --generate-notes
