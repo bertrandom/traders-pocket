@@ -205,10 +205,13 @@ FAT image file) skips the search.
 
 `.github/workflows/release.yml` builds the core on GitHub: the bitstream
 in the same `raetro/quartus:pocket` image, a check that timing is met, and
-a zip of `Cores/` and `Platforms/` (`make package-core`). Nothing in those
-comes from the game. The firmware and the data pack do, so CI does not
-build them and the release does not include them: build them with `make`
-from your own copy and put them in `Assets/traders/common/` on the card.
+a zip of `Cores/` and `Platforms/` (`make package-core`), with the
+platform image, the game's logo (`dist/art/platform.png`, converted by
+`tools/mkplatimage.py`). Apart from that logo, nothing in those comes
+from the game. The firmware and the data pack do, so CI does not build
+them and the release does not include them: get them from the Internet
+Archive (Installing, above) or build them with `make` from your own copy,
+and put them in `Assets/traders/common/` on the card.
 Pushing a tag `vX.Y.Z` that matches `version` in
 `dist/Cores/bertrandom.Traders/core.json` publishes the zip as a release;
 running the workflow by hand builds only and keeps the zip as an artifact.

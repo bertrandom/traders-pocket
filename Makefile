@@ -44,23 +44,23 @@ sim: build/traders_fw_sim.bin build/traders_data.bin
 project:
 	sh fpga/mkproject.sh
 
-# the core alone (Cores/, Platforms/): nothing in it comes from the game, so
-# this is what CI builds and releases (.github/workflows/release.yml)
+# the core alone (Cores/, Platforms/, with the platform image: the game's
+# logo, dist/art/platform.png): no game code or data, so this is what CI
+# builds and releases (.github/workflows/release.yml)
 package-core:
 	rm -rf $(PKG)
-	mkdir -p $(CORE) $(PKG)/Platforms
+	mkdir -p $(CORE) $(PKG)/Platforms/_images
 	cp dist/Cores/bertrandom.Traders/* $(CORE)/
 	cp dist/Platforms/traders.json $(PKG)/Platforms/
+	python3 tools/mkplatimage.py dist/art/platform.png $(PKG)/Platforms/_images/traders.bin
 	@if [ -f $(RBF) ]; then python3 tools/reverse_rbf.py $(RBF) $(CORE)/traders.rbf_r; \
 	 else echo "no bitstream yet ($(RBF)): compile build/quartus first"; fi
 
 # the whole SD card tree: the core, and the firmware and data pack built from
-# your copy of the game (Assets/), and the platform image if there is one
+# your copy of the game (Assets/)
 package: all package-core
 	mkdir -p $(PKG)/Assets/traders/common
 	cp build/traders_fw.bin build/traders_data.bin $(PKG)/Assets/traders/common/
-	@if [ -f build/platform.png ]; then mkdir -p $(PKG)/Platforms/_images; \
-	 python3 tools/mkplatimage.py build/platform.png $(PKG)/Platforms/_images/traders.bin; fi
 	@echo "copy the contents of $(PKG) to the root of the Pocket's SD card"
 
 .PHONY: all sim project package package-core FORCE

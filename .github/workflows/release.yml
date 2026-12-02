@@ -1,5 +1,6 @@
 # Build the core (the FPGA bitstream) and package it the way the Pocket's SD
-# card wants it (Cores/, Platforms/ at the root of a zip).
+# card wants it (Cores/, Platforms/ with the platform image, at the root of
+# a zip).
 #
 # Only the core: the firmware (traders_fw.bin) and the data pack
 # (traders_data.bin) are built from your own copy of the game, so they are
@@ -60,7 +61,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q zip
+          sudo apt-get install -y -q zip python3-pil
 
       - name: Dependencies
         run: ./fetch-deps.sh
@@ -91,6 +92,7 @@ jobs:
         run: |
           make package-core
           test -f build/package/Cores/bertrandom.Traders/traders.rbf_r
+          test -f build/package/Platforms/_images/traders.bin
           cd build/package && zip -r -X "../${{ steps.version.outputs.zip }}" Cores Platforms
 
       - uses: actions/upload-artifact@v4
@@ -105,7 +107,7 @@ jobs:
           NOTES: |
             The core only: `Cores/` and `Platforms/` go to the root of the Pocket's SD card.
 
-            The game itself is not included. Build `traders_fw.bin` and `traders_data.bin` from your own copy of Traders (see the README) and put them in `Assets/traders/common/` on the card.
+            The firmware and game data are not included: get `traders_fw.bin` and `traders_data.bin` from https://archive.org/details/traders_pocket (checksums in the README), or build them from your own copy of Traders, and put them in `Assets/traders/common/` on the card.
         run: |
           gh release create "$GITHUB_REF_NAME" "build/${{ steps.version.outputs.zip }}" \
             --title "Traders ${{ steps.version.outputs.version }}" --notes "$NOTES" --generate-notes

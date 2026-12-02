@@ -9,7 +9,7 @@
             "description": "Traders (1992, Linel) recompiled, on a RISC-V CPU in the FPGA",
             "author": "bertrandom",
             "url": "https://github.com/bertrandom/traders-pocket",
-            "version": "0.1.0",
+            "version": "0.1.1",
             "date_release": "2026-12-01"
         },
         "framework": {
