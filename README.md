@@ -1,5 +1,11 @@
 # Traders on the Analogue Pocket
 
+<p align="center">
+  <img src="docs/pocket.png" height="400" alt="Traders' main menu on the Analogue Pocket's screen">
+  <img src="docs/pocket-colony.png" height="400" alt="Traders, the colony map with the players' buildings, on the Analogue Pocket's screen">
+  <img src="docs/pocket-trading.png" height="400" alt="Traders, the trading screen with its four goods tanks, on the Analogue Pocket's screen">
+</p>
+
 **Traders: The Intergalactic Trading Game** (1992, Linel) as an openFPGA
 core. Like the [SkyRoads core](../skyroads-pocket), which this one is built
 from, it is not an emulator: the FPGA holds a small RISC-V computer (the
