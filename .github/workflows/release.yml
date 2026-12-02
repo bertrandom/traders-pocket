@@ -10,11 +10,17 @@
 #                       must match "version" in dist/.../core.json
 #   run it by hand      build only: the zip is kept as a workflow artifact
 name: Build and release
+run-name: ${{ inputs.seed && format('Build (seed {0})', inputs.seed) || github.ref_name }}
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      seed:
+        description: "Fitter seed (empty: the one in fpga/mkproject.sh)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -60,7 +66,12 @@ jobs:
         run: ./fetch-deps.sh
 
       - name: Quartus project
-        run: make project
+        env:
+          SEED: ${{ inputs.seed }}
+        run: |
+          [ -n "$SEED" ] || unset SEED
+          make project
+          grep -n "name SEED" build/quartus/ap_core.qsf
 
       - name: Bitstream (Quartus Prime Lite 18.1)
         run: |

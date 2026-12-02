@@ -2,7 +2,8 @@
 # Assemble the Quartus project in build/quartus from Analogue's core template
 # (vendor/core-template/src/fpga) and this core's sources, then:
 #   cd build/quartus && quartus_sh --flow compile ap_core
-# (Quartus Prime Lite, Cyclone V; Linux or Windows).
+# (Quartus Prime Lite, Cyclone V; Linux or Windows). SEED=n for another
+# fitter seed than the one below.
 set -e
 cd "$(dirname "$0")/.."
 T=vendor/core-template/src/fpga
@@ -29,7 +30,7 @@ mv "$QSF.new" "$QSF"
     # 4 KiB save RAM, seed 2 (SkyRoads') missed by 0.2 ns. With save states
     # on (savestate_supported), seed 4 misses by 0.009 ns; 5, 7 and 8 meet
     # it, 8 with the most to spare (+0.686 ns setup, +0.167 ns hold)
-    echo "set_global_assignment -name SEED 8"
+    echo "set_global_assignment -name SEED ${SEED:-8}"
     # the template ships the DDIO clock pin's IP but does not use it
     echo "set_global_assignment -name QIP_FILE core/pin_ddio_clk.qip"
     echo "set_global_assignment -name SEARCH_PATH ../../vendor/Hazard3/hdl"
