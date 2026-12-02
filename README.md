@@ -100,9 +100,13 @@ menu changing under a held button leaves nothing stuck.
 Needs: Homebrew `llvm@22` (clang with the RISC-V target) and `lld`,
 Python 3 with Pillow (for the platform image), Verilator for the
 simulation, Docker with the `raetro/quartus:pocket` image for the bitstream,
-and a checkout of [traders-decomp](https://github.com/bertrandom/traders-decomp) next to this one
-(`../traders-decomp`) with its lift done (its
-README: `tools/analyze_traders.py`, `tools/lift_traders.py` for both
+and [traders-decomp](https://github.com/bertrandom/traders-decomp) with
+its lift done. traders-decomp is a submodule, `decomp/`, pinned to the
+commit this core is built against (and it has pcrecomp as its own
+submodule): clone with `git clone --recursive`, or run
+`git submodule update --init --recursive`. Then, in `decomp/`, put your
+copy of the game in `original/Traders/` and run the lift as its README
+says (`tools/analyze_traders.py`, `tools/lift_traders.py` for both
 targets, `tools/lift_showfilm.py`, and FXDRIVER.EXE and SHOWFILM.EXE
 unpacked to `work/unpacked/`).
 
@@ -116,9 +120,13 @@ unpacked to `work/unpacked/`).
     make package-core   # the same without Assets/: the core alone, no game files
     ./push.sh           # make package, then copy it to the Pocket over USB
 
-`make` takes the game files from `../traders-decomp/original/Traders` and
-the unpacked driver and film player from `../traders-decomp/work/unpacked/`
-(`GAME=`, `FX=` and `SF=` to change them).
+`make` takes the lifted code from `decomp/` once its lift has been run
+there; otherwise from a sibling checkout `../traders-decomp`, handy when
+changing both at once (`DECOMP=` to choose). The game files come from that
+checkout's `original/Traders`, the unpacked driver and film player from its
+`work/unpacked/` (`GAME=`, `FX=` and `SF=` to change them). After a change
+in traders-decomp, `git -C decomp pull` (or checkout) and commit the new
+pointer here.
 
 `push.sh` writes the package straight to the Pocket's card while the Pocket
 shares it over USB (Tools > Developer > USB SD card access), with mtools,

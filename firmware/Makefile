@@ -5,8 +5,9 @@
 #                   (POCKET_SIM: progress on the debug port, sim_keys.h)
 #   make sim-buttons  the same without scripted keys (the testbench's --keys)
 #
-# The game code is ../traders-decomp's: the lifted T.EXE, FXDRIVER.EXE and
-# SHOWFILM.EXE (src/recomp/gen, gen_fx, gen_sf: run its tools/lift_traders.py
+# The game code is traders-decomp's (../decomp, the submodule, once lifted;
+# otherwise ../../traders-decomp; the top Makefile passes DECOMP): the
+# lifted T.EXE, FXDRIVER.EXE and SHOWFILM.EXE (src/recomp/gen, gen_fx, gen_sf: run its tools/lift_traders.py
 # and tools/lift_showfilm.py first), pcrecomp's
 # DOS (src/recomp) and the Traders host's machine (src/host: dos_host.c,
 # vga.c, crt_native.c). This directory has the Pocket front end (pocket.c,
@@ -14,7 +15,7 @@
 # the little C library (libc/).
 #
 # Needs clang with the RISC-V target (Homebrew llvm) and ld.lld (Homebrew lld).
-DECOMP ?= ../../traders-decomp
+DECOMP ?= $(if $(wildcard ../decomp/src/recomp/gen/recomp_dispatch.c),../decomp,../../traders-decomp)
 SRC   := $(DECOMP)/src
 BUILD := ../build
 LLVM  ?= /opt/homebrew/opt/llvm@22/bin
