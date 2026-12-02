@@ -20,8 +20,28 @@ code, statically recompiled from the DOS executables to C by
   SAVEGAME.DAT ◄──► save RAM 4 KiB ◄──► traders.sav (data slot 2)
 ```
 
-The game's files are not included and the firmware contains the lifted
-game code, so neither is for distribution: build both from your own copy.
+The game's files are not in this repository, and the firmware contains the
+lifted game code, so neither is built here or in the releases.
+
+## Installing
+
+1. The core: `Cores/` and `Platforms/` from this repository's
+   [releases](https://github.com/bertrandom/traders-pocket/releases) (or
+   build it, below), to the root of the Pocket's SD card.
+2. The firmware and the game data: `traders_fw.bin` and `traders_data.bin`
+   from the Internet Archive,
+   [archive.org/details/traders_pocket](https://archive.org/details/traders_pocket)
+   (or build both from your own copy of the game, below), to
+   `Assets/traders/common/` on the card.
+
+| File | Size | MD5 | SHA-1 |
+|---|---|---|---|
+| `traders_fw.bin` | 6,170,532 | `586148befd8ec725b76c2e142dba101e` | `f5826a536c46cbd09bfd70a7d1053fdebbbcdc7f` |
+| `traders_data.bin` | 672,688 | `b8b4f033b710ce25b377041165ae5c84` | `d8eec97ea232a38ad3644be0194867e2b69b5ec0` |
+
+Check a download with `md5sum` / `shasum` (on macOS `md5`). These are what
+this repository builds (LLVM 22) from the 1992 release, with `decomp/` at
+`0ddec5c`.
 
 ## Settings
 
